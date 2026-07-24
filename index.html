@@ -1,0 +1,3063 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Farm Island 3D 🌾</title>
+    <!-- Google Fonts: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Three.js (cdnjs fallback unpkg) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        if (typeof THREE === 'undefined') {
+            document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+        }
+    </script>
+    
+    <!-- OrbitControls (jsdelivr fallback unpkg) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
+            document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>');
+        }
+    </script>
+    
+    <!-- Tone.js for Synthesized SFX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --primary-dark: #388E3C;
+            --accent: #FF9800;
+            --accent-glow: rgba(255, 152, 0, 0.4);
+            --bg-glass: rgba(20, 30, 45, 0.65);
+            --border-glass: rgba(255, 255, 255, 0.18);
+            --text-light: #F5F7FA;
+            --text-gold: #FFD700;
+            --danger: #FF5252;
+            --info: #29B6F6;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Kanit', sans-serif;
+            background-color: #0b1d3a;
+            color: var(--text-light);
+        }
+
+        #webgl-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Loading Screen */
+        #loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0b1d3a;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top: 5px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Glassmorphism UI Components */
+        .glass-panel {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: 18px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* Top Header & Stats */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            font-weight: 700;
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, #4CAF50, #8BC34A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .stats-container {
+            display: flex;
+            gap: 12px;
+        }
+
+        .stat-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #FFF;
+        }
+
+        .coin-icon {
+            color: var(--text-gold);
+            font-size: 1.3rem;
+            filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.6));
+        }
+
+        .buff-badge {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            background: rgba(41, 182, 246, 0.25);
+            border: 1px solid rgba(41, 182, 246, 0.5);
+            border-radius: 30px;
+            color: var(--info);
+            font-weight: 500;
+            font-size: 0.95rem;
+            animation: pulse-glow 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 5px rgba(41, 182, 246, 0.3); }
+            to { box-shadow: 0 0 15px rgba(41, 182, 246, 0.8); }
+        }
+
+        /* Control Hint Overlay */
+        .control-hint {
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 30, 45, 0.75);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-glass);
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #E0E0E0;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        /* Bottom Controls & Main Panels */
+        .bottom-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            gap: 16px;
+        }
+
+        /* Inventory & Sell Section */
+        .inventory-panel {
+            padding: 14px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 280px;
+        }
+
+        .inventory-title {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 600;
+        }
+
+        .inventory-items {
+            display: flex;
+            gap: 12px;
+        }
+
+        .item-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 8px 12px;
+            min-width: 70px;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .item-slot:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-2px);
+        }
+
+        .item-icon {
+            font-size: 1.6rem;
+            margin-bottom: 2px;
+        }
+
+        .item-count {
+            font-weight: 700;
+            font-size: 1rem;
+        }
+
+        .btn-sell {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-family: 'Kanit', sans-serif;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(245, 124, 0, 0.4);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-sell:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 124, 0, 0.6);
+            background: linear-gradient(135deg, #FFA726, #FB8C00);
+        }
+
+        /* Shop Panel */
+        .shop-panel {
+            padding: 14px 18px;
+            width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .shop-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 4px;
+            border-radius: 12px;
+            gap: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            font-family: 'Kanit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 10px rgba(76, 175, 80, 0.4);
+        }
+
+        .tab-content {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .build-content {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .seed-card, .build-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            text-align: center;
+        }
+
+        .seed-card:hover, .build-card:hover {
+            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .seed-card.selected {
+            border-color: var(--primary);
+            background: rgba(76, 175, 80, 0.2);
+            box-shadow: 0 0 12px rgba(76, 175, 80, 0.4);
+        }
+
+        .card-img {
+            font-size: 1.8rem;
+            line-height: 1;
+        }
+
+        .card-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .card-info {
+            font-size: 0.72rem;
+            color: rgba(255, 255, 255, 0.65);
+        }
+
+        .card-cost {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-gold);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Floating Text Effects */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 700;
+            font-size: 1.4rem;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+            animation: floatUp 1.2s forwards cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            z-index: 100;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+            20% { opacity: 1; transform: translate(-50%, -20px) scale(1.1); }
+            100% { opacity: 0; transform: translate(-50%, -60px) scale(1); }
+        }
+
+        /* Robot Quiz Modal */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 12, 24, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 50;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .quiz-modal {
+            width: 90%;
+            max-width: 440px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+
+        .modal-overlay.active .quiz-modal {
+            transform: scale(1);
+        }
+
+        .quiz-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--info);
+        }
+
+        .quiz-question {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #FFF;
+        }
+
+        .quiz-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .quiz-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            padding: 14px;
+            font-family: 'Kanit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .quiz-btn:hover {
+            background: rgba(41, 182, 246, 0.3);
+            border-color: var(--info);
+            transform: translateY(-2px);
+        }
+
+        .close-modal-btn {
+            position.absolute;
+            top: 14px;
+            right: 16px;
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+        .close-modal-btn:hover { color: white; }
+
+        @media (max-width: 860px) {
+            .bottom-bar {
+                flex-direction: column-reverse;
+                align-items: center;
+            }
+            .shop-panel {
+                width: 100%;
+                max-width: 500px;
+            }
+            .inventory-panel {
+                width: 100%;
+                max-width: 500px;
+            }
+        }
+
+        /* ============================================
+           LOGIN / REGISTER SCREEN
+        ============================================ */
+        #auth-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #0b1d3a 0%, #0d2b1f 50%, #0b1d3a 100%);
+            overflow: hidden;
+        }
+
+        /* Animated background particles */
+        #auth-screen::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(ellipse at center, rgba(76,175,80,0.08) 0%, transparent 55%),
+                        radial-gradient(ellipse at 80% 20%, rgba(41,182,246,0.06) 0%, transparent 45%),
+                        radial-gradient(ellipse at 20% 80%, rgba(255,152,0,0.05) 0%, transparent 45%);
+            animation: bgPulse 8s ease-in-out infinite alternate;
+        }
+
+        @keyframes bgPulse {
+            0% { transform: scale(1) rotate(0deg); }
+            100% { transform: scale(1.1) rotate(3deg); }
+        }
+
+        .auth-card {
+            position: relative;
+            width: 90%;
+            max-width: 440px;
+            background: rgba(13, 22, 38, 0.82);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 28px;
+            padding: 36px 32px;
+            box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(76,175,80,0.15), inset 0 1px 0 rgba(255,255,255,0.08);
+            animation: cardEntrance 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes cardEntrance {
+            0% { opacity: 0; transform: translateY(40px) scale(0.92); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .auth-logo {
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .auth-logo .logo-emoji {
+            font-size: 3.5rem;
+            display: block;
+            filter: drop-shadow(0 0 20px rgba(76,175,80,0.5));
+            animation: logoFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes logoFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .auth-logo h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #4CAF50, #8BC34A, #29B6F6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 8px 0 4px;
+        }
+
+        .auth-logo p {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.5);
+            font-weight: 400;
+        }
+
+        /* Auth Tabs */
+        .auth-tabs {
+            display: flex;
+            background: rgba(0,0,0,0.3);
+            border-radius: 14px;
+            padding: 4px;
+            gap: 4px;
+            margin: 20px 0 24px;
+        }
+
+        .auth-tab-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.55);
+            font-family: 'Kanit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .auth-tab-btn.active {
+            background: linear-gradient(135deg, #4CAF50, #388E3C);
+            color: white;
+            box-shadow: 0 4px 16px rgba(76,175,80,0.4);
+        }
+
+        /* Form */
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .auth-form-hidden {
+            display: none;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .input-group label {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: rgba(255,255,255,0.65);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 13px 16px;
+            background: rgba(255,255,255,0.06);
+            border: 1.5px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            color: white;
+            font-family: 'Kanit', sans-serif;
+            font-size: 1rem;
+            font-weight: 500;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .auth-input:focus {
+            border-color: #4CAF50;
+            background: rgba(76,175,80,0.1);
+            box-shadow: 0 0 0 3px rgba(76,175,80,0.15);
+        }
+
+        .auth-input::placeholder {
+            color: rgba(255,255,255,0.28);
+        }
+
+        .auth-input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn-auth {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #4CAF50, #2E7D32);
+            border: none;
+            border-radius: 14px;
+            color: white;
+            font-family: 'Kanit', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 24px rgba(76,175,80,0.4);
+            transition: all 0.22s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 4px;
+            letter-spacing: 0.3px;
+        }
+
+        .btn-auth:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 32px rgba(76,175,80,0.55);
+            background: linear-gradient(135deg, #56C45A, #388E3C);
+        }
+
+        .btn-auth:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .auth-message {
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 10px 14px;
+            border-radius: 10px;
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.3s;
+        }
+
+        .auth-message.error {
+            background: rgba(255,82,82,0.15);
+            border: 1px solid rgba(255,82,82,0.35);
+            color: #FF8A80;
+        }
+
+        .auth-message.success {
+            background: rgba(76,175,80,0.15);
+            border: 1px solid rgba(76,175,80,0.35);
+            color: #A5D6A7;
+        }
+
+        .auth-message.loading {
+            background: rgba(41,182,246,0.1);
+            border: 1px solid rgba(41,182,246,0.25);
+            color: #81D4FA;
+        }
+
+        /* Floating leaf decorations */
+        .leaf-decor {
+            position: absolute;
+            font-size: 1.8rem;
+            opacity: 0.18;
+            animation: leafDrift linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes leafDrift {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.18; }
+            90% { opacity: 0.18; }
+            100% { transform: translateY(-120px) rotate(360deg); opacity: 0; }
+        }
+
+        /* Player badge in top bar */
+        .player-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: rgba(255,255,255,0.9);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .player-badge:hover {
+            background: rgba(255,255,255,0.08) !important;
+        }
+
+        .player-avatar-icon {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #4CAF50, #8BC34A);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: white;
+            box-shadow: 0 0 10px rgba(76,175,80,0.5);
+        }
+
+        /* Save Indicator */
+        #save-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(13, 22, 38, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(76,175,80,0.4);
+            border-radius: 30px;
+            padding: 8px 18px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #A5D6A7;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            pointer-events: none;
+        }
+        #save-indicator.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        #save-indicator.saving {
+            border-color: rgba(41,182,246,0.5);
+            color: #81D4FA;
+        }
+        #save-indicator.error {
+            border-color: rgba(255,82,82,0.5);
+            color: #FF8A80;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==========================================
+         AUTH SCREEN (Login / Register)
+    ========================================== -->
+    <div id="auth-screen">
+        <!-- Floating leaf decorations -->
+        <div class="leaf-decor" style="left:8%; animation-duration:14s; animation-delay:0s;">🍃</div>
+        <div class="leaf-decor" style="left:22%; animation-duration:18s; animation-delay:3s;">🌿</div>
+        <div class="leaf-decor" style="left:55%; animation-duration:12s; animation-delay:6s;">🍀</div>
+        <div class="leaf-decor" style="left:72%; animation-duration:16s; animation-delay:1.5s;">🌱</div>
+        <div class="leaf-decor" style="left:88%; animation-duration:20s; animation-delay:8s;">🍃</div>
+
+        <div class="auth-card">
+            <!-- Logo & Title -->
+            <div class="auth-logo">
+                <span class="logo-emoji">🌾</span>
+                <h1>Mini Farm Island 3D</h1>
+                <p>ดินแดนเกษตรกรบนเกาะลอยฟ้า</p>
+            </div>
+
+            <!-- Tab Buttons -->
+            <div class="auth-tabs">
+                <button class="auth-tab-btn active" id="tab-login-btn" onclick="switchAuthTab('login')">🔑 เข้าสู่ระบบ</button>
+                <button class="auth-tab-btn" id="tab-register-btn" onclick="switchAuthTab('register')">📝 สมัครสมาชิก</button>
+            </div>
+
+            <!-- Message Box -->
+            <div class="auth-message" id="auth-message" style="display:none;"></div>
+
+            <!-- LOGIN FORM -->
+            <div class="auth-form" id="login-form">
+                <div class="input-group">
+                    <label>👤 ชื่อ Username</label>
+                    <input
+                        class="auth-input"
+                        id="login-username"
+                        type="text"
+                        placeholder="ใส่ username ของคุณ"
+                        autocomplete="username"
+                        maxlength="30"
+                        onkeydown="if(event.key==='Enter') doLogin()"
+                    />
+                </div>
+                <button class="btn-auth" id="btn-login" onclick="doLogin()">
+                    <span>🚀</span>
+                    <span>เข้าสู่ระบบ</span>
+                </button>
+            </div>
+
+            <!-- REGISTER FORM -->
+            <div class="auth-form auth-form-hidden" id="register-form">
+                <div class="auth-input-row">
+                    <div class="input-group">
+                        <label>👤 ชื่อ</label>
+                        <input
+                            class="auth-input"
+                            id="reg-firstname"
+                            type="text"
+                            placeholder="ชื่อจริง"
+                            maxlength="50"
+                        />
+                    </div>
+                    <div class="input-group">
+                        <label>👤 นามสกุล</label>
+                        <input
+                            class="auth-input"
+                            id="reg-lastname"
+                            type="text"
+                            placeholder="นามสกุล"
+                            maxlength="50"
+                        />
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>🆔 ชื่อ Username</label>
+                    <input
+                        class="auth-input"
+                        id="reg-username"
+                        type="text"
+                        placeholder="ตั้งชื่อ username (ไม่มีเว้นวรรค)"
+                        autocomplete="username"
+                        maxlength="30"
+                        onkeydown="if(event.key==='Enter') doRegister()"
+                    />
+                </div>
+                <button class="btn-auth" id="btn-register" onclick="doRegister()">
+                    <span>✨</span>
+                    <span>สมัครสมาชิก</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" style="display:none;">
+        <div class="spinner"></div>
+        <div style="font-size: 1.2rem; font-weight: 600;" id="loading-status">กำลังโหลด Mini Farm Island 3D...</div>
+    </div>
+
+    <div id="webgl-container"></div>
+
+    <div id="ui-layer">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="brand-title glass-panel interactive">
+                <span>🌾 Mini Farm Island 3D</span>
+            </div>
+            
+            <div class="stats-container">
+                <div id="buff-badge" class="buff-badge glass-panel">
+                    <span>💦 รดน้ำ (1.5x)</span>
+                    <span id="buff-timer">10s</span>
+                </div>
+                <div class="stat-badge glass-panel interactive">
+                    <span class="coin-icon">🪙</span>
+                    <span id="coin-amount">100</span>
+                </div>
+                <!-- Player Badge -->
+                <div class="player-badge glass-panel interactive" id="player-badge" onclick="doLogout()" title="คลิกเพื่อออกจากระบบ">
+                    <div class="player-avatar-icon" id="player-avatar-icon">?</div>
+                    <span id="player-display-name">ผู้เล่น</span>
+                    <span style="font-size:0.75rem; color:rgba(255,255,255,0.4);">ออก</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top-Down Control Hint -->
+        <div class="control-hint">
+            <span>🏡 อัปเกรดบ้านบนเกาะเพื่อปลดล็อคเกาะถัดไป! | คลิกที่พื้นเพื่อเดิน</span>
+        </div>
+
+        <!-- Bottom Bar -->
+        <div class="bottom-bar">
+            <!-- Inventory Panel -->
+            <div class="inventory-panel glass-panel interactive">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span class="inventory-title">คลังผลผลิต</span>
+                    <span style="font-size: 0.8rem; color: rgba(255,255,255,0.6);" id="total-items">0 ชิ้น</span>
+                </div>
+                <div class="inventory-items">
+                    <div class="item-slot">
+                        <span class="item-icon">🍅</span>
+                        <span class="item-count" id="count-tomato">0</span>
+                    </div>
+                    <div class="item-slot">
+                        <span class="item-icon">🥕</span>
+                        <span class="item-count" id="count-carrot">0</span>
+                    </div>
+                    <div class="item-slot">
+                        <span class="item-icon">🥬</span>
+                        <span class="item-count" id="count-cabbage">0</span>
+                    </div>
+                </div>
+                <button class="btn-sell" id="btn-sell-all">
+                    <span>ขายผลผลิตทั้งหมด</span>
+                    <span id="sell-value">(+0 🪙)</span>
+                </button>
+            </div>
+
+            <!-- Shop & Build Panel -->
+            <div class="shop-panel glass-panel interactive">
+                <div class="shop-tabs">
+                    <button class="tab-btn active" id="tab-seeds-btn" onclick="switchTab('seeds')">🌱 เมล็ดพันธุ์</button>
+                    <button class="tab-btn" id="tab-build-btn" onclick="switchTab('build')">🏡 อัปเกรดบ้าน & ปลดล็อคเกาะ</button>
+                </div>
+
+                <!-- Tab 1: Seeds -->
+                <div class="tab-content" id="tab-seeds">
+                    <div class="seed-card selected" id="seed-tomato" onclick="selectSeed('tomato')">
+                        <span class="card-img">🍅</span>
+                        <span class="card-name">มะเขือเทศ</span>
+                        <span class="card-info">โต 5 วิ (ขาย 25)</span>
+                        <span class="card-cost">10 🪙</span>
+                    </div>
+                    <div class="seed-card" id="seed-carrot" onclick="selectSeed('carrot')">
+                        <span class="card-img">🥕</span>
+                        <span class="card-name">แครอท</span>
+                        <span class="card-info">โต 8 วิ (ขาย 60)</span>
+                        <span class="card-cost">20 🪙</span>
+                    </div>
+                    <div class="seed-card" id="seed-cabbage" onclick="selectSeed('cabbage')">
+                        <span class="card-img">🥬</span>
+                        <span class="card-name">กะหล่ำปลี</span>
+                        <span class="card-info">โต 12 วิ (ขาย 200)</span>
+                        <span class="card-cost">50 🪙</span>
+                    </div>
+                </div>
+
+                <!-- Tab 2: House Upgrades & Island Unlocks -->
+                <div class="tab-content build-content" id="tab-build" style="display: none;">
+                    <div class="build-card" id="house-card-1" onclick="upgradeHouseOnIsland(1)">
+                        <span class="card-img">🏠</span>
+                        <span class="card-name">บ้านเกาะหลัก</span>
+                        <span class="card-info" id="house1-info">อัปเกรดเปิดเกาะ 2</span>
+                        <span class="card-cost" id="house1-cost">300 🪙</span>
+                    </div>
+                    <div class="build-card" id="house-card-2" onclick="upgradeHouseOnIsland(2)">
+                        <span class="card-img">🏡</span>
+                        <span class="card-name">บ้านเกาะ 2</span>
+                        <span class="card-info" id="house2-info">อัปเกรดเปิดเกาะ 3</span>
+                        <span class="card-cost" id="house2-cost">600 🪙</span>
+                    </div>
+                    <div class="build-card" id="house-card-3" onclick="upgradeHouseOnIsland(3)">
+                        <span class="card-img">🏰</span>
+                        <span class="card-name">บ้านเกาะ 3</span>
+                        <span class="card-info" id="house3-info">อัปเกรดเปิดเกาะหุ่นยนต์</span>
+                        <span class="card-cost" id="house3-cost">1000 🪙</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Math Quiz Modal -->
+    <div class="modal-overlay" id="quiz-modal-overlay">
+        <div class="quiz-modal glass-panel">
+            <button class="close-modal-btn" onclick="closeQuizModal()">&times;</button>
+            <div class="quiz-header">
+                <span>🤖 หุ่นยนต์คณิตศาสตร์</span>
+            </div>
+            <div style="font-size: 0.9rem; color: rgba(255,255,255,0.7); text-align: center;">
+                ตอบคำถามถูกต้องเพื่อรับ Buff รดน้ำผักโตไวขึ้น 1.5 เท่า!
+            </div>
+            <div class="quiz-question" id="quiz-question-text">
+                12 + 15 = ?
+            </div>
+            <div class="quiz-options" id="quiz-options-container">
+                <!-- 4 Options populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Fallback OrbitControls if library is unavailable -->
+    <script>
+        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
+            THREE.OrbitControls = function(camera, domElement) {
+                this.camera = camera;
+                this.domElement = domElement;
+                this.enableDamping = true;
+                this.dampingFactor = 0.08;
+                this.maxPolarAngle = Math.PI / 2.2;
+                this.minDistance = 6;
+                this.maxDistance = 65;
+                this.target = new THREE.Vector3(0, 1.8, 0);
+
+                let isDragging = false;
+                let prevMouse = { x: 0, y: 0 };
+                let spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(this.target));
+
+                domElement.addEventListener('pointerdown', (e) => {
+                    if (e.button === 0) { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; }
+                });
+                domElement.addEventListener('pointermove', (e) => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - prevMouse.x;
+                    const dy = e.clientY - prevMouse.y;
+                    spherical.theta -= dx * 0.005;
+                    spherical.phi -= dy * 0.005;
+                    spherical.phi = Math.max(0.1, Math.min(this.maxPolarAngle, spherical.phi));
+                    prevMouse = { x: e.clientX, y: e.clientY };
+                    this.camera.position.setFromSpherical(spherical).add(this.target);
+                    this.camera.lookAt(this.target);
+                });
+                window.addEventListener('pointerup', () => { isDragging = false; });
+                domElement.addEventListener('wheel', (e) => {
+                    spherical.radius += e.deltaY * 0.02;
+                    spherical.radius = Math.max(this.minDistance, Math.min(this.maxDistance, spherical.radius));
+                    this.camera.position.setFromSpherical(spherical).add(this.target);
+                    this.camera.lookAt(this.target);
+                });
+                this.update = function() {};
+            };
+        }
+    </script>
+
+    <!-- Save Indicator Element -->
+    <div id="save-indicator">💾 <span id="save-indicator-text">บันทึกแล้ว</span></div>
+
+    <!-- Auth + Save/Load Script -->
+    <script>
+        /* ============================================
+           AUTH SYSTEM — LOGIN / REGISTER
+        ============================================ */
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz5Bc-8hWK9lrYYhvTw2isK-xyPyja0ZKKIFqS0SgjSjgfUP7tBgobbJoawCs6ejEXd/exec';
+
+        let currentPlayer = null; // { username, firstName, lastName }
+        let autoSaveInterval = null;
+        let saveIndicatorTimeout = null;
+        let pendingLoadData = null; // save data fetched before game init
+
+        /* ---- UI Helpers ---- */
+        function switchAuthTab(tab) {
+            document.getElementById('tab-login-btn').classList.toggle('active', tab === 'login');
+            document.getElementById('tab-register-btn').classList.toggle('active', tab === 'register');
+            document.getElementById('login-form').classList.toggle('auth-form-hidden', tab !== 'login');
+            document.getElementById('register-form').classList.toggle('auth-form-hidden', tab !== 'register');
+            clearAuthMessage();
+        }
+
+        function showAuthMessage(text, type = 'error') {
+            const el = document.getElementById('auth-message');
+            el.className = `auth-message ${type}`;
+            el.innerHTML = text;
+            el.style.display = 'flex';
+        }
+
+        function clearAuthMessage() {
+            const el = document.getElementById('auth-message');
+            el.style.display = 'none';
+            el.innerHTML = '';
+        }
+
+        function setAuthLoading(isLoading, btnId) {
+            const btn = document.getElementById(btnId);
+            btn.disabled = isLoading;
+            if (isLoading) {
+                btn.innerHTML = '<span style="display:inline-block;animation:spin 0.8s linear infinite;">⏳</span> <span>กำลังโหลด...</span>';
+            }
+        }
+
+        /* ---- Save Indicator ---- */
+        function showSaveIndicator(text, type = '') {
+            const el = document.getElementById('save-indicator');
+            const textEl = document.getElementById('save-indicator-text');
+            textEl.innerText = text;
+            el.className = type ? `visible ${type}` : 'visible';
+
+            clearTimeout(saveIndicatorTimeout);
+            if (type !== 'saving') {
+                saveIndicatorTimeout = setTimeout(() => {
+                    el.classList.remove('visible');
+                }, 2500);
+            }
+        }
+
+        /* ============================================
+           SAVE / LOAD GAME STATE
+        ============================================ */
+
+        /** Collect current game state into a plain object */
+        function collectGameState() {
+            const islandUnlocks = {};
+            const houseLevels = {};
+            for (let id in ISLAND_CONFIG) {
+                islandUnlocks[id] = ISLAND_CONFIG[id].unlocked;
+                houseLevels[id]   = ISLAND_CONFIG[id].houseLevel;
+            }
+
+            // Collect plot states (only meaningful ones)
+            const plotStates = plotMeshes.map(p => ({
+                islandId:  p.islandId,
+                state:     p.state,
+                cropType:  p.cropType || null,
+                growTimer: p.growTimer || 0
+            }));
+
+            return {
+                coins:         GAME_STATE.coins,
+                inventory:     { ...GAME_STATE.inventory },
+                islandUnlocks: islandUnlocks,
+                houseLevels:   houseLevels,
+                plots:         plotStates,
+                savedAt:       new Date().toISOString()
+            };
+        }
+
+        /** Apply a loaded save object back to the live game */
+        function applyGameState(save) {
+            if (!save) return;
+
+            // Coins
+            GAME_STATE.coins = save.coins || 100;
+            document.getElementById('coin-amount').innerText = GAME_STATE.coins;
+
+            // Inventory
+            if (save.inventory) {
+                GAME_STATE.inventory.tomato  = save.inventory.tomato  || 0;
+                GAME_STATE.inventory.carrot  = save.inventory.carrot  || 0;
+                GAME_STATE.inventory.cabbage = save.inventory.cabbage || 0;
+                updateInventoryUI();
+            }
+
+            // Islands & Houses
+            if (save.islandUnlocks && save.houseLevels) {
+                for (let id in ISLAND_CONFIG) {
+                    const wasUnlocked = ISLAND_CONFIG[id].unlocked;
+                    ISLAND_CONFIG[id].unlocked   = save.islandUnlocks[id] || false;
+                    ISLAND_CONFIG[id].houseLevel  = save.houseLevels[id]  || 1;
+
+                    // If newly unlocked by save, refresh 3D scene
+                    if (ISLAND_CONFIG[id].unlocked && !wasUnlocked) {
+                        // Update grass color
+                        if (islandMeshes[id]) {
+                            islandMeshes[id].topMesh.material.color.setHex(0x66bb6a);
+                            if (!groundMeshes.includes(islandMeshes[id].topMesh))
+                                groundMeshes.push(islandMeshes[id].topMesh);
+                        }
+                        // Remove lock sign
+                        if (islandBarricades[id]) {
+                            scene.remove(islandBarricades[id]);
+                            delete islandBarricades[id];
+                        }
+                        // Unlock plots
+                        plotMeshes.forEach(p => {
+                            if (String(p.islandId) === String(id)) {
+                                p.isUnlocked = true;
+                                p.soilMesh.material.color.setHex(0x5d4037);
+                                if (p.lockMesh) { p.group.remove(p.lockMesh); p.lockMesh = null; }
+                            }
+                        });
+                    }
+
+                    // Rebuild house at saved level
+                    createHouseOnIsland(id, ISLAND_CONFIG[id].houseLevel);
+                }
+                updateHouseUpgradeUI();
+            }
+
+            // Plot states (restore growing crops)
+            if (save.plots && save.plots.length === plotMeshes.length) {
+                save.plots.forEach((ps, i) => {
+                    const plot = plotMeshes[i];
+                    if (!plot || !ps) return;
+                    if (ps.state === 'growing' && ps.cropType) {
+                        plot.state     = 'growing';
+                        plot.cropType  = ps.cropType;
+                        plot.growTimer = ps.growTimer || 0;
+                        if (plot.cropMesh) plot.group.remove(plot.cropMesh);
+                        const stage = plot.growTimer / CROP_TYPES[ps.cropType].growTime >= 0.5 ? 1 : 0;
+                        plot.cropMesh = createCropMesh(ps.cropType, stage);
+                        plot.cropMesh.userData.stage = stage;
+                        plot.group.add(plot.cropMesh);
+                        plot.progressBar.visible = true;
+                    } else if (ps.state === 'mature' && ps.cropType) {
+                        plot.state    = 'mature';
+                        plot.cropType = ps.cropType;
+                        if (plot.cropMesh) plot.group.remove(plot.cropMesh);
+                        plot.cropMesh = createCropMesh(ps.cropType, 2);
+                        plot.cropMesh.userData.stage = 2;
+                        plot.group.add(plot.cropMesh);
+                        plot.progressBar.visible = false;
+                    }
+                });
+            }
+        }
+
+        /** Save game to Google Sheets (async, non-blocking) */
+        async function saveGameToCloud() {
+            if (!currentPlayer) return;
+            showSaveIndicator('กำลังบันทึก...', 'saving');
+            try {
+                const saveData = JSON.stringify(collectGameState());
+                // Also mirror to localStorage as backup
+                localStorage.setItem(`mfarm_save_${currentPlayer.username}`, saveData);
+
+                const url = `${GOOGLE_SCRIPT_URL}?action=saveGame&username=${encodeURIComponent(currentPlayer.username)}&saveData=${encodeURIComponent(saveData)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.success) {
+                    showSaveIndicator('บันทึกแล้ว ✓');
+                } else {
+                    showSaveIndicator('บันทึกไม่สำเร็จ ⚠️', 'error');
+                }
+            } catch (e) {
+                // Fallback: already saved to localStorage above
+                showSaveIndicator('บันทึกเฉพาะเครื่อง ⚠️', 'error');
+            }
+        }
+
+        /** Load game from Google Sheets, returns parsed save object or null */
+        async function loadGameFromCloud(username) {
+            try {
+                const url = `${GOOGLE_SCRIPT_URL}?action=loadGame&username=${encodeURIComponent(username)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.success && data.saveData) {
+                    return JSON.parse(data.saveData);
+                }
+            } catch (e) {}
+
+            // Fallback: try localStorage
+            const local = localStorage.getItem(`mfarm_save_${username}`);
+            if (local) {
+                try { return JSON.parse(local); } catch (e) {}
+            }
+            return null;
+        }
+
+        /** Start auto-save every 30 seconds */
+        function startAutoSave() {
+            if (autoSaveInterval) clearInterval(autoSaveInterval);
+            autoSaveInterval = setInterval(() => saveGameToCloud(), 30000);
+        }
+
+        /* ============================================
+           AUTH: LOGIN / REGISTER
+        ============================================ */
+        async function doLogin() {
+            const username = document.getElementById('login-username').value.trim();
+            if (!username) {
+                showAuthMessage('❌ กรุณาใส่ Username ก่อนนะครับ', 'error');
+                return;
+            }
+            setAuthLoading(true, 'btn-login');
+            showAuthMessage('⏳ กำลังตรวจสอบ...', 'loading');
+            try {
+                const url = `${GOOGLE_SCRIPT_URL}?action=login&username=${encodeURIComponent(username)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.success) {
+                    showAuthMessage('⏳ กำลังโหลดข้อมูลเกม...', 'loading');
+                    localStorage.setItem('mfarm_player', JSON.stringify({
+                        username: data.username, firstName: data.firstName, lastName: data.lastName
+                    }));
+                    // Pre-fetch save data before entering game
+                    pendingLoadData = await loadGameFromCloud(data.username);
+                    showAuthMessage(`✅ ยินดีต้อนรับ ${data.firstName} ${data.lastName}!`, 'success');
+                    setTimeout(() => enterGame(data), 700);
+                } else {
+                    showAuthMessage(`❌ ${data.message}`, 'error');
+                    document.getElementById('btn-login').disabled = false;
+                    document.getElementById('btn-login').innerHTML = '<span>🚀</span><span>เข้าสู่ระบบ</span>';
+                }
+            } catch (err) {
+                showAuthMessage('⚠️ ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
+                document.getElementById('btn-login').disabled = false;
+                document.getElementById('btn-login').innerHTML = '<span>🚀</span><span>เข้าสู่ระบบ</span>';
+            }
+        }
+
+        async function doRegister() {
+            const firstName = document.getElementById('reg-firstname').value.trim();
+            const lastName  = document.getElementById('reg-lastname').value.trim();
+            const username  = document.getElementById('reg-username').value.trim();
+            if (!firstName || !lastName || !username) {
+                showAuthMessage('❌ กรุณากรอกข้อมูลให้ครบทุกช่อง', 'error');
+                return;
+            }
+            if (/\s/.test(username)) {
+                showAuthMessage('❌ Username ต้องไม่มีเว้นวรรค', 'error');
+                return;
+            }
+            setAuthLoading(true, 'btn-register');
+            showAuthMessage('⏳ กำลังสมัครสมาชิก...', 'loading');
+            try {
+                const url = `${GOOGLE_SCRIPT_URL}?action=register&username=${encodeURIComponent(username)}&firstName=${encodeURIComponent(firstName)}&lastName=${encodeURIComponent(lastName)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data.success) {
+                    showAuthMessage(`🎉 สมัครสำเร็จ! ยินดีต้อนรับ ${data.firstName}!`, 'success');
+                    localStorage.setItem('mfarm_player', JSON.stringify({
+                        username: data.username, firstName: data.firstName, lastName: data.lastName
+                    }));
+                    pendingLoadData = null; // new player, no save yet
+                    setTimeout(() => enterGame(data), 700);
+                } else {
+                    showAuthMessage(`❌ ${data.message}`, 'error');
+                    document.getElementById('btn-register').disabled = false;
+                    document.getElementById('btn-register').innerHTML = '<span>✨</span><span>สมัครสมาชิก</span>';
+                }
+            } catch (err) {
+                showAuthMessage('⚠️ ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
+                document.getElementById('btn-register').disabled = false;
+                document.getElementById('btn-register').innerHTML = '<span>✨</span><span>สมัครสมาชิก</span>';
+            }
+        }
+
+        function enterGame(playerData) {
+            currentPlayer = playerData;
+            const initial = (playerData.firstName || playerData.username || '?').charAt(0).toUpperCase();
+            document.getElementById('player-avatar-icon').innerText = initial;
+            document.getElementById('player-display-name').innerText = `${playerData.firstName} ${playerData.lastName}`;
+
+            const authScreen = document.getElementById('auth-screen');
+            authScreen.style.transition = 'opacity 0.5s ease';
+            authScreen.style.opacity = '0';
+            setTimeout(() => {
+                authScreen.style.display = 'none';
+                document.getElementById('loading-screen').style.display = 'flex';
+                startGameInit();
+            }, 500);
+        }
+
+        async function doLogout() {
+            if (!confirm('ต้องการออกจากระบบไหม?\nระบบจะบันทึกเกมก่อนออก')) return;
+            // Save before logout
+            if (currentPlayer && typeof collectGameState === 'function') {
+                await saveGameToCloud();
+            }
+            if (autoSaveInterval) clearInterval(autoSaveInterval);
+            localStorage.removeItem('mfarm_player');
+            location.reload();
+        }
+
+        // Auto-login from localStorage
+        window.addEventListener('DOMContentLoaded', async () => {
+            const saved = localStorage.getItem('mfarm_player');
+            if (saved) {
+                try {
+                    const player = JSON.parse(saved);
+                    if (player && player.username) {
+                        showAuthMessage('⏳ กำลังโหลดข้อมูลเกม...', 'loading');
+                        document.getElementById('auth-screen').style.display = 'flex';
+                        pendingLoadData = await loadGameFromCloud(player.username);
+                        showAuthMessage(`✅ ยินดีต้อนรับกลับ ${player.firstName}! 👋`, 'success');
+                        setTimeout(() => enterGame(player), 700);
+                        return;
+                    }
+                } catch(e) {
+                    localStorage.removeItem('mfarm_player');
+                }
+            }
+            document.getElementById('auth-screen').style.display = 'flex';
+        });
+
+        function startGameInit() {
+            initThree();
+            // Apply saved game state AFTER 3D scene is ready
+            if (pendingLoadData) {
+                try {
+                    applyGameState(pendingLoadData);
+                    showSaveIndicator(`โหลดข้อมูล ✓ (${pendingLoadData.savedAt ? new Date(pendingLoadData.savedAt).toLocaleString('th-TH') : ''})`);
+                } catch(e) {
+                    console.warn('Failed to apply save:', e);
+                }
+                pendingLoadData = null;
+            }
+            updateInventoryUI();
+            updateHouseUpgradeUI();
+            startAutoSave(); // start 30s auto-save
+            animate();
+        }
+    </script>
+
+    <!-- Main Game Script -->
+    <script>
+        /* ----------------------------------------------------
+           1. GAME CONFIG & ISLAND PROGRESSION DATA
+        ---------------------------------------------------- */
+        const CROP_TYPES = {
+            tomato: { name: 'มะเขือเทศ', seedCost: 10, sellPrice: 25, growTime: 5, icon: '🍅', color: 0xE53935 },
+            carrot: { name: 'แครอท', seedCost: 20, sellPrice: 60, growTime: 8, icon: '🥕', color: 0xFF9800 },
+            cabbage: { name: 'กะหล่ำปลี', seedCost: 50, sellPrice: 200, growTime: 12, icon: '🥬', color: 0x7CB342 }
+        };
+
+        // 4 Separated Islands with House Progression
+        const ISLAND_CONFIG = {
+            1: { name: 'เกาะหลัก', unlocked: true, houseLevel: 1, maxHouseLvl: 2, nextUnlockCost: 300, nextIsland: 2, pos: { x: 0, z: 0 }, radius: 10 },
+            2: { name: 'เกาะ 2 (ตะวันออก)', unlocked: false, houseLevel: 1, maxHouseLvl: 2, nextUnlockCost: 600, nextIsland: 3, pos: { x: 28, z: 18 }, radius: 10 },
+            3: { name: 'เกาะ 3 (เหนือ)', unlocked: false, houseLevel: 1, maxHouseLvl: 2, nextUnlockCost: 1000, nextIsland: 4, pos: { x: 0, z: -28 }, radius: 10 },
+            4: { name: 'เกาะ 4 (หุ่นยนต์)', unlocked: false, houseLevel: 1, maxHouseLvl: 1, nextUnlockCost: 0, nextIsland: null, pos: { x: -28, z: 18 }, radius: 11 }
+        };
+
+        const GAME_STATE = {
+            coins: 100,
+            selectedSeed: 'tomato',
+            inventory: { tomato: 0, carrot: 0, cabbage: 0 },
+            buff: { active: false, timer: 0, duration: 10 },
+            robotState: 'idle', // 'idle', 'broken'
+            robotBreakTimer: 0,
+            activeQuiz: null
+        };
+
+        /* ----------------------------------------------------
+           2. TONE.JS AUDIO SYNTHESIS (SFX)
+        ---------------------------------------------------- */
+        let audioInitialized = false;
+        let popSynth, harvestSynth, coinSynth, quizCorrectSynth, quizWrongSynth, upgradeSynth;
+
+        function initAudio() {
+            if (audioInitialized || typeof Tone === 'undefined') return;
+            try {
+                Tone.start();
+                audioInitialized = true;
+
+                popSynth = new Tone.Synth({
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
+                }).toDestination();
+
+                harvestSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+
+                coinSynth = new Tone.MetalSynth({
+                    frequency: 200,
+                    envelope: { attack: 0.001, decay: 0.1, release: 0.01 },
+                    harmonicity: 5.1,
+                    modulationIndex: 32,
+                    resonance: 4000,
+                    octaves: 1.5
+                }).toDestination();
+                coinSynth.volume.value = -12;
+
+                quizCorrectSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+
+                quizWrongSynth = new Tone.FMSynth({
+                    harmonicity: 8,
+                    modulationIndex: 2,
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.1 }
+                }).toDestination();
+
+                upgradeSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+            } catch (e) {
+                console.warn('Audio Init Error:', e);
+            }
+        }
+
+        function playSFX(type) {
+            if (!audioInitialized) initAudio();
+            if (!audioInitialized) return;
+
+            const now = Tone.now();
+            try {
+                if (type === 'plant') {
+                    popSynth.triggerAttackRelease('C5', '8n', now);
+                    popSynth.triggerAttackRelease('G5', '8n', now + 0.06);
+                } else if (type === 'harvest') {
+                    harvestSynth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                } else if (type === 'sell') {
+                    coinSynth.triggerAttackRelease('8n', now);
+                } else if (type === 'quiz-correct') {
+                    quizCorrectSynth.triggerAttackRelease(['E5', 'G5', 'C6'], '8n', now);
+                } else if (type === 'quiz-wrong') {
+                    quizWrongSynth.triggerAttackRelease('C2', '4n', now);
+                } else if (type === 'upgrade') {
+                    upgradeSynth.triggerAttackRelease(['C4', 'E4', 'G4', 'C5', 'G5'], '8n', now);
+                } else if (type === 'error') {
+                    quizWrongSynth.triggerAttackRelease('F2', '8n', now);
+                }
+            } catch (e) {}
+        }
+
+        window.addEventListener('click', () => initAudio(), { once: true });
+
+        /* ----------------------------------------------------
+           3. THREE.JS SCENE & ENVIRONMENT SETUP
+        ---------------------------------------------------- */
+        let scene, camera, renderer, controls;
+        let oceanMesh, groundMeshes = [];
+        let animatedTrees = [];
+        let plotMeshes = [];
+        let islandMeshes = {};
+        let islandBarricades = {};
+        let houseGroups = {};
+        let chimneySmokeParticles = [];
+        let robotSparks = [];
+        let rainParticles = [];
+        let robotGroup, robotLabelMesh;
+        let playerGroup, playerLeftLeg, playerRightLeg;
+        
+        let playerTargetPos = null;
+        let playerIsMoving = false;
+        let pendingInteraction = null;
+        let moveMarkerMesh = null;
+
+        function initThree() {
+            if (typeof THREE === 'undefined') {
+                document.getElementById('loading-status').innerText = 'ไม่สามารถโหลด Three.js ได้ กรุณาเชื่อมต่ออินเทอร์เน็ต';
+                return;
+            }
+
+            try {
+                const container = document.getElementById('webgl-container');
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87ceeb);
+                scene.fog = new THREE.FogExp2(0x87ceeb, 0.008);
+
+                camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 24, 20);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                container.appendChild(renderer.domElement);
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.08;
+                controls.enableZoom = true;
+                controls.zoomSpeed = 1.2;
+                controls.maxPolarAngle = Math.PI / 2.2;
+                controls.minPolarAngle = Math.PI / 8;
+                controls.minDistance = 6;
+                controls.maxDistance = 65;
+                controls.target.set(0, 1.8, 0);
+
+                const ambientLight = new THREE.HemisphereLight(0xffffff, 0x335522, 0.65);
+                scene.add(ambientLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffaed, 1.2);
+                sunLight.position.set(35, 50, 30);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 0.5;
+                sunLight.shadow.camera.far = 120;
+                const d = 40;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                scene.add(sunLight);
+
+                createOcean();
+                createArchipelago();
+                createFarmPlots();
+                
+                // Build Houses on Unlocked/Locked Islands
+                for (let id in ISLAND_CONFIG) {
+                    createHouseOnIsland(id, ISLAND_CONFIG[id].houseLevel);
+                }
+
+                createRobotAndWellOnIsland4();
+                createRainParticleSystem();
+                createPlayerCharacter();
+                createMoveMarker();
+
+                const loadingScreen = document.getElementById('loading-screen');
+                if (loadingScreen) {
+                    loadingScreen.style.opacity = '0';
+                    setTimeout(() => loadingScreen.style.display = 'none', 500);
+                }
+
+                window.addEventListener('resize', onWindowResize);
+                window.addEventListener('pointerdown', onPointerDown);
+
+            } catch (err) {
+                console.error("Three.js init error:", err);
+                document.getElementById('loading-status').innerText = 'เกิดข้อผิดพลาดในการแสดงผล 3D: ' + err.message;
+            }
+        }
+
+        /* ----------------------------------------------------
+           4. PROCEDURAL 3D PLAYER AVATAR
+        ---------------------------------------------------- */
+        function createPlayerCharacter() {
+            playerGroup = new THREE.Group();
+
+            const headGeo = new THREE.SphereGeometry(0.32, 10, 10);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.5 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 1.35;
+            head.castShadow = true;
+            playerGroup.add(head);
+
+            const hatTopGeo = new THREE.ConeGeometry(0.42, 0.28, 8);
+            const hatMat = new THREE.MeshStandardMaterial({ color: 0xfbc02d, roughness: 0.8, flatShading: true });
+            const hatTop = new THREE.Mesh(hatTopGeo, hatMat);
+            hatTop.position.y = 1.62;
+            hatTop.castShadow = true;
+            playerGroup.add(hatTop);
+
+            const brimGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.04, 12);
+            const brim = new THREE.Mesh(brimGeo, hatMat);
+            brim.position.y = 1.5;
+            brim.castShadow = true;
+            playerGroup.add(brim);
+
+            const bodyGeo = new THREE.BoxGeometry(0.5, 0.55, 0.35);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e88e5, flatShading: true });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.88;
+            body.castShadow = true;
+            playerGroup.add(body);
+
+            const shirtGeo = new THREE.BoxGeometry(0.54, 0.2, 0.37);
+            const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe53935, flatShading: true });
+            const shirt = new THREE.Mesh(shirtGeo, shirtMat);
+            shirt.position.y = 1.02;
+            playerGroup.add(shirt);
+
+            const legGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.45, 8);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x1565c0 });
+            playerLeftLeg = new THREE.Mesh(legGeo, legMat);
+            playerLeftLeg.position.set(-0.15, 0.38, 0);
+            playerLeftLeg.castShadow = true;
+            playerGroup.add(playerLeftLeg);
+
+            playerRightLeg = new THREE.Mesh(legGeo, legMat);
+            playerRightLeg.position.set(0.15, 0.38, 0);
+            playerRightLeg.castShadow = true;
+            playerGroup.add(playerRightLeg);
+
+            const shoeGeo = new THREE.BoxGeometry(0.14, 0.12, 0.22);
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0x4e342e });
+            const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+            shoeL.position.set(-0.15, 0.12, 0.04);
+            const shoeR = new THREE.Mesh(shoeGeo, shoeMat);
+            shoeR.position.set(0.15, 0.12, 0.04);
+            playerGroup.add(shoeL); playerGroup.add(shoeR);
+
+            playerGroup.position.set(0, 1.0, 3);
+            playerTargetPos = playerGroup.position.clone();
+            scene.add(playerGroup);
+        }
+
+        function createMoveMarker() {
+            const geo = new THREE.RingGeometry(0.3, 0.45, 16);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffeb3b, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+            moveMarkerMesh = new THREE.Mesh(geo, mat);
+            moveMarkerMesh.rotation.x = -Math.PI / 2;
+            moveMarkerMesh.position.set(0, 1.02, 0);
+            moveMarkerMesh.visible = false;
+            scene.add(moveMarkerMesh);
+        }
+
+        /* ----------------------------------------------------
+           5. SEPARATED ARCHIPELAGO & UNLOCK SYSTEM
+        ---------------------------------------------------- */
+        function createOcean() {
+            const geo = new THREE.PlaneGeometry(240, 240, 64, 64);
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0x0077be,
+                roughness: 0.1,
+                metalness: 0.1,
+                flatShading: true,
+                transparent: true,
+                opacity: 0.88
+            });
+            oceanMesh = new THREE.Mesh(geo, mat);
+            oceanMesh.rotation.x = -Math.PI / 2;
+            oceanMesh.position.y = -2.5;
+            scene.add(oceanMesh);
+        }
+
+        function createSingleIsland(id, config) {
+            const group = new THREE.Group();
+            const { x, z } = config.pos;
+            const radius = config.radius;
+            const isUnlocked = config.unlocked;
+
+            const topGeo = new THREE.CylinderGeometry(radius, radius - 0.5, 2, 20);
+            const topMat = new THREE.MeshStandardMaterial({
+                color: isUnlocked ? 0x66bb6a : 0x455a64,
+                roughness: 0.85,
+                flatShading: true
+            });
+            const topMesh = new THREE.Mesh(topGeo, topMat);
+            topMesh.position.y = 0;
+            topMesh.receiveShadow = true;
+            topMesh.castShadow = true;
+            group.add(topMesh);
+
+            if (isUnlocked) {
+                groundMeshes.push(topMesh);
+            }
+
+            const baseGeo = new THREE.CylinderGeometry(radius - 0.5, radius - 3, 3.6, 20);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9, flatShading: true });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = -2.8;
+            baseMesh.receiveShadow = true;
+            group.add(baseMesh);
+
+            const sandGeo = new THREE.CylinderGeometry(radius + 0.3, radius, 0.4, 20);
+            const sandMat = new THREE.MeshStandardMaterial({ color: 0xe0c068, roughness: 0.9, flatShading: true });
+            const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+            sandMesh.position.y = -0.1;
+            group.add(sandMesh);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            islandMeshes[id] = { group: group, topMesh: topMesh };
+
+            if (!isUnlocked) {
+                const lockSign = createIslandLockSign(config.name, config.nextUnlockCost);
+                lockSign.position.set(x, 1.8, z);
+                scene.add(lockSign);
+                islandBarricades[id] = lockSign;
+            }
+        }
+
+        function createIslandLockSign(name, cost) {
+            const group = new THREE.Group();
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x4e342e });
+            const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.2, 0.3), postMat);
+            p1.position.set(-1.2, 1.1, 0);
+            const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.2, 0.3), postMat);
+            p2.position.set(1.2, 1.1, 0);
+            group.add(p1); group.add(p2);
+
+            const boardGeo = new THREE.BoxGeometry(2.8, 1.2, 0.2);
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.7 });
+            const board = new THREE.Mesh(boardGeo, boardMat);
+            board.position.set(0, 1.6, 0);
+            group.add(board);
+
+            const lockGeo = new THREE.BoxGeometry(0.6, 0.5, 0.25);
+            const lockMat = new THREE.MeshStandardMaterial({ color: 0xffb74d, metalness: 0.6 });
+            const lock = new THREE.Mesh(lockGeo, lockMat);
+            lock.position.set(0, 1.6, 0.15);
+            group.add(lock);
+
+            return group;
+        }
+
+        function createArchipelago() {
+            for (let id in ISLAND_CONFIG) {
+                createSingleIsland(id, ISLAND_CONFIG[id]);
+            }
+
+            // Long Suspended Wooden Bridges connecting Islands
+            createBridge(0, 0, 28, 18);   // Island 1 -> Island 2
+            createBridge(0, 0, 0, -28);   // Island 1 -> Island 3
+            createBridge(0, 0, -28, 18);  // Island 1 -> Island 4
+
+            // Scenic Trees around islands
+            addLowPolyTree(6, -6);
+            addLowPolyTree(-6, 6);
+            addLowPolyTree(32, 14);  // Island 2 tree
+            addLowPolyTree(-6, -32); // Island 3 tree
+            addLowPolyTree(-32, 23); // Island 4 tree
+        }
+
+        function createBridge(x1, z1, x2, z2) {
+            const count = 12;
+            const dx = (x2 - x1) / count;
+            const dz = (z2 - z1) / count;
+            const plankGeo = new THREE.BoxGeometry(1.8, 0.22, 0.7);
+            const plankMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 });
+
+            for (let i = 1; i < count; i++) {
+                const plank = new THREE.Mesh(plankGeo, plankMat);
+                plank.position.set(x1 + dx * i, 0.9, z1 + dz * i);
+                plank.rotation.y = Math.atan2(dx, dz);
+                plank.castShadow = true;
+                scene.add(plank);
+                groundMeshes.push(plank);
+            }
+        }
+
+        function addLowPolyTree(x, z) {
+            const treeGroup = new THREE.Group();
+            
+            const trunkGeo = new THREE.CylinderGeometry(0.25, 0.4, 2, 6);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e342e, flatShading: true });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, flatShading: true });
+            for (let i = 0; i < 3; i++) {
+                const coneGeo = new THREE.ConeGeometry(1.6 - i * 0.3, 1.8, 6);
+                const cone = new THREE.Mesh(coneGeo, foliageMat);
+                cone.position.y = 2.2 + i * 1.1;
+                cone.castShadow = true;
+                treeGroup.add(cone);
+            }
+
+            treeGroup.position.set(x, 1, z);
+            treeGroup.userData = { initialRotZ: 0, animOffset: Math.random() * 10 };
+            scene.add(treeGroup);
+            animatedTrees.push(treeGroup);
+        }
+
+        /* ----------------------------------------------------
+           6. FARM PLOTS SYSTEM (4 PLOTS PER ISLAND)
+        ---------------------------------------------------- */
+        function createFarmPlots() {
+            // Plot Positions: 4 Plots per Island (Total 16 Plots)
+            const plotCoordinates = [
+                // Island 1 (Main Starter Island)
+                { x: -2.2, z: -2.2, islandId: 1 },
+                { x: 2.2, z: -2.2, islandId: 1 },
+                { x: -2.2, z: 2.2, islandId: 1 },
+                { x: 2.2, z: 2.2, islandId: 1 },
+
+                // Island 2 (East Island)
+                { x: 25.5, z: 15.5, islandId: 2 },
+                { x: 29.5, z: 15.5, islandId: 2 },
+                { x: 25.5, z: 19.5, islandId: 2 },
+                { x: 29.5, z: 19.5, islandId: 2 },
+
+                // Island 3 (North Island)
+                { x: -2.2, z: -30.5, islandId: 3 },
+                { x: 2.2, z: -30.5, islandId: 3 },
+                { x: -2.2, z: -26.5, islandId: 3 },
+                { x: 2.2, z: -26.5, islandId: 3 },
+
+                // Island 4 (West Robot Island)
+                { x: -30.5, z: 15.5, islandId: 4 },
+                { x: -26.5, z: 15.5, islandId: 4 },
+                { x: -30.5, z: 19.5, islandId: 4 },
+                { x: -26.5, z: 19.5, islandId: 4 }
+            ];
+
+            plotCoordinates.forEach((coord, i) => {
+                const islandUnlocked = ISLAND_CONFIG[coord.islandId].unlocked;
+                const plotGroup = new THREE.Group();
+
+                const soilGeo = new THREE.BoxGeometry(2.5, 0.3, 2.5);
+                const soilMat = new THREE.MeshStandardMaterial({
+                    color: islandUnlocked ? 0x5d4037 : 0x3e2723,
+                    roughness: 0.9,
+                    flatShading: true
+                });
+                const soilMesh = new THREE.Mesh(soilGeo, soilMat);
+                soilMesh.position.y = 1.15;
+                soilMesh.receiveShadow = true;
+                plotGroup.add(soilMesh);
+                groundMeshes.push(soilMesh);
+
+                const frameGeo = new THREE.BoxGeometry(2.7, 0.35, 2.7);
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.7 });
+                const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+                frameMesh.position.y = 1.1;
+                plotGroup.add(frameMesh);
+
+                let lockMesh = null;
+                if (!islandUnlocked) {
+                    lockMesh = createLockIconMesh();
+                    lockMesh.position.set(0, 1.8, 0);
+                    plotGroup.add(lockMesh);
+                }
+
+                plotGroup.position.set(coord.x, 0, coord.z);
+                scene.add(plotGroup);
+
+                const progressBarGroup = createProgressBar3D();
+                progressBarGroup.position.set(0, 2.5, 0);
+                progressBarGroup.visible = false;
+                plotGroup.add(progressBarGroup);
+
+                plotMeshes.push({
+                    index: i,
+                    islandId: coord.islandId,
+                    group: plotGroup,
+                    worldPos: new THREE.Vector3(coord.x, 1.0, coord.z),
+                    soilMesh: soilMesh,
+                    lockMesh: lockMesh,
+                    progressBar: progressBarGroup,
+                    progressBarFill: progressBarGroup.userData.fillMesh,
+                    isUnlocked: islandUnlocked,
+                    state: 'empty',
+                    cropType: null,
+                    growTimer: 0,
+                    cropMesh: null
+                });
+            });
+        }
+
+        function createLockIconMesh() {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(0.5, 0.4, 0.3);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffb74d, metalness: 0.5 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            
+            const archGeo = new THREE.TorusGeometry(0.18, 0.05, 8, 12, Math.PI);
+            const archMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.8 });
+            const arch = new THREE.Mesh(archGeo, archMat);
+            arch.position.y = 0.25;
+
+            group.add(body);
+            group.add(arch);
+            return group;
+        }
+
+        function createProgressBar3D() {
+            const group = new THREE.Group();
+            
+            const bgGeo = new THREE.BoxGeometry(1.8, 0.25, 0.08);
+            const bgMat = new THREE.MeshBasicMaterial({ color: 0x222222, opacity: 0.8, transparent: true });
+            const bgMesh = new THREE.Mesh(bgGeo, bgMat);
+            group.add(bgMesh);
+
+            const fillGeo = new THREE.BoxGeometry(1.7, 0.18, 0.1);
+            const fillMat = new THREE.MeshBasicMaterial({ color: 0x4caf50 });
+            const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+            fillMesh.position.z = 0.02;
+            group.add(fillMesh);
+
+            group.userData = { fillMesh: fillMesh };
+            return group;
+        }
+
+        function createCropMesh(type, stage) {
+            const group = new THREE.Group();
+
+            if (stage === 0) {
+                const stemGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.4, 6);
+                const stemMat = new THREE.MeshStandardMaterial({ color: 0x81c784, flatShading: true });
+                const stem = new THREE.Mesh(stemGeo, stemMat);
+                stem.position.y = 1.35;
+                group.add(stem);
+                
+                const leafGeo = new THREE.ConeGeometry(0.15, 0.3, 4);
+                const leaf = new THREE.Mesh(leafGeo, stemMat);
+                leaf.position.set(0.08, 1.5, 0);
+                leaf.rotation.z = -0.5;
+                group.add(leaf);
+            } else if (type === 'tomato') {
+                const scale = stage === 1 ? 0.6 : 1.0;
+                const plantGeo = new THREE.DodecahedronGeometry(0.5 * scale, 0);
+                const plantMat = new THREE.MeshStandardMaterial({ color: 0x388e3c, flatShading: true });
+                const plant = new THREE.Mesh(plantGeo, plantMat);
+                plant.position.y = 1.6 * scale;
+                group.add(plant);
+
+                const fruitGeo = new THREE.SphereGeometry(0.4 * scale, 12, 12);
+                const fruitMat = new THREE.MeshStandardMaterial({
+                    color: stage === 1 ? 0x8bc34a : 0xe53935,
+                    roughness: 0.3,
+                    flatShading: true
+                });
+                const fruit = new THREE.Mesh(fruitGeo, fruitMat);
+                fruit.position.set(0, 1.6 * scale, 0);
+                fruit.castShadow = true;
+                group.add(fruit);
+            } else if (type === 'carrot') {
+                const scale = stage === 1 ? 0.6 : 1.0;
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, flatShading: true });
+                for (let i = 0; i < 4; i++) {
+                    const leafGeo = new THREE.ConeGeometry(0.12 * scale, 0.7 * scale, 4);
+                    const leaf = new THREE.Mesh(leafGeo, leafMat);
+                    leaf.position.set(Math.sin(i * 1.5) * 0.1, (1.6 + i * 0.05) * scale, Math.cos(i * 1.5) * 0.1);
+                    leaf.rotation.x = Math.sin(i) * 0.3;
+                    group.add(leaf);
+                }
+
+                const carrotGeo = new THREE.ConeGeometry(0.35 * scale, 1.1 * scale, 8);
+                const carrotMat = new THREE.MeshStandardMaterial({ color: 0xff9800, flatShading: true });
+                const carrot = new THREE.Mesh(carrotGeo, carrotMat);
+                carrot.rotation.x = Math.PI;
+                carrot.position.y = 1.35 * scale;
+                carrot.castShadow = true;
+                group.add(carrot);
+            } else if (type === 'cabbage') {
+                const scale = stage === 1 ? 0.6 : 1.0;
+                const outerMat = new THREE.MeshStandardMaterial({ color: 0x558b2f, flatShading: true });
+                const outerGeo = new THREE.DodecahedronGeometry(0.55 * scale, 0);
+                const outer = new THREE.Mesh(outerGeo, outerMat);
+                outer.position.y = 1.4 * scale;
+                group.add(outer);
+
+                const innerMat = new THREE.MeshStandardMaterial({
+                    color: stage === 1 ? 0x9ccc65 : 0xc0ca33,
+                    flatShading: true
+                });
+                const innerGeo = new THREE.DodecahedronGeometry(0.4 * scale, 0);
+                const inner = new THREE.Mesh(innerGeo, innerMat);
+                inner.position.y = 1.5 * scale;
+                inner.castShadow = true;
+                group.add(inner);
+            }
+
+            return group;
+        }
+
+        /* ----------------------------------------------------
+           7. HOUSES ON EVERY ISLAND & LEVEL VISUALS
+        ---------------------------------------------------- */
+        function createHouseOnIsland(islandId, level) {
+            if (houseGroups[islandId]) scene.remove(houseGroups[islandId]);
+
+            const houseGroup = new THREE.Group();
+            const config = ISLAND_CONFIG[islandId];
+            const islandPos = config.pos;
+
+            const bodyWidth = level === 2 ? 3.8 : 3.0;
+            const bodyHeight = level === 2 ? 2.6 : 2.0;
+            const bodyGeo = new THREE.BoxGeometry(bodyWidth, bodyHeight, 3.2);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: level === 2 ? 0xd7ccc8 : 0x8d6e63,
+                flatShading: true
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 1 + bodyHeight / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            houseGroup.add(body);
+
+            const roofGeo = new THREE.ConeGeometry(bodyWidth * 0.75, 1.8, 4);
+            const roofMat = new THREE.MeshStandardMaterial({
+                color: level === 2 ? 0x455a64 : 0xa1887f,
+                flatShading: true
+            });
+            const roof = new THREE.Mesh(roofGeo, roofMat);
+            roof.position.y = 1 + bodyHeight + 0.9;
+            roof.rotation.y = Math.PI / 4;
+            roof.castShadow = true;
+            houseGroup.add(roof);
+
+            const doorGeo = new THREE.BoxGeometry(0.8, 1.4, 0.1);
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x4e342e });
+            const door = new THREE.Mesh(doorGeo, doorMat);
+            door.position.set(0, 1.7, 1.62);
+            houseGroup.add(door);
+
+            const chimneyGeo = new THREE.BoxGeometry(0.6, 1.6, 0.6);
+            const chimneyMat = new THREE.MeshStandardMaterial({ color: 0x546e7a, flatShading: true });
+            const chimney = new THREE.Mesh(chimneyGeo, chimneyMat);
+            chimney.position.set(1.0, 1 + bodyHeight + 0.5, -0.6);
+            chimney.castShadow = true;
+            houseGroup.add(chimney);
+
+            // House Location Offset on Each Island
+            const offsets = {
+                1: { x: 0, z: -5.5 },
+                2: { x: 28, z: 12.5 },
+                3: { x: 0, z: -33.5 },
+                4: { x: -28, z: 12.5 }
+            };
+            const hPos = offsets[islandId];
+
+            houseGroup.userData = {
+                islandId: islandId,
+                chimneyPos: new THREE.Vector3(hPos.x + 1.0, 1 + bodyHeight + 1.3, hPos.z - 0.6)
+            };
+
+            houseGroup.position.set(hPos.x, 0, hPos.z);
+            scene.add(houseGroup);
+            houseGroups[islandId] = houseGroup;
+        }
+
+        function updateChimneySmoke(delta) {
+            for (let id in houseGroups) {
+                const hGroup = houseGroups[id];
+                if (Math.random() < 0.25 && hGroup && ISLAND_CONFIG[id].unlocked) {
+                    const pGeo = new THREE.SphereGeometry(0.18 + Math.random() * 0.1, 6, 6);
+                    const pMat = new THREE.MeshBasicMaterial({
+                        color: 0xeeeeee,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+                    const pMesh = new THREE.Mesh(pGeo, pMat);
+                    const pos = hGroup.userData.chimneyPos;
+                    pMesh.position.set(
+                        pos.x + (Math.random() - 0.5) * 0.2,
+                        pos.y,
+                        pos.z + (Math.random() - 0.5) * 0.2
+                    );
+                    scene.add(pMesh);
+                    chimneySmokeParticles.push({
+                        mesh: pMesh,
+                        vy: 0.8 + Math.random() * 0.5,
+                        vx: (Math.random() - 0.5) * 0.2,
+                        life: 0
+                    });
+                }
+            }
+
+            for (let i = chimneySmokeParticles.length - 1; i >= 0; i--) {
+                const p = chimneySmokeParticles[i];
+                p.life += delta;
+                p.mesh.position.y += p.vy * delta;
+                p.mesh.position.x += p.vx * delta;
+                p.mesh.scale.addScalar(delta * 0.5);
+                p.mesh.material.opacity = Math.max(0, 0.6 - p.life * 0.25);
+
+                if (p.life > 2.4) {
+                    scene.remove(p.mesh);
+                    chimneySmokeParticles.splice(i, 1);
+                }
+            }
+        }
+
+        /* ----------------------------------------------------
+           8. ROBOT & WATER WELL ON ISLAND 4
+        ---------------------------------------------------- */
+        function createRobotAndWellOnIsland4() {
+            const westPos = ISLAND_CONFIG[4].pos;
+
+            const wellGroup = new THREE.Group();
+
+            const ringGeo = new THREE.CylinderGeometry(1.2, 1.2, 1.0, 12, 1, true);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0x78909c, side: THREE.DoubleSide, flatShading: true });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.y = 1.5;
+            ring.castShadow = true;
+            wellGroup.add(ring);
+
+            const waterGeo = new THREE.CylinderGeometry(1.1, 1.1, 0.1, 12);
+            const waterMat = new THREE.MeshStandardMaterial({ color: 0x0288d1, roughness: 0.1 });
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.position.y = 1.3;
+            wellGroup.add(water);
+
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x5d4037 });
+            const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), postMat);
+            p1.position.set(-1.0, 2.3, 0);
+            const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), postMat);
+            p2.position.set(1.0, 2.3, 0);
+            wellGroup.add(p1); wellGroup.add(p2);
+
+            const wellRoofGeo = new THREE.ConeGeometry(1.5, 0.8, 4);
+            const wellRoofMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, flatShading: true });
+            const wellRoof = new THREE.Mesh(wellRoofGeo, wellRoofMat);
+            wellRoof.position.y = 3.3;
+            wellRoof.rotation.y = Math.PI / 4;
+            wellGroup.add(wellRoof);
+
+            wellGroup.position.set(westPos.x + 4.5, 0, westPos.z + 4.5);
+            scene.add(wellGroup);
+
+            robotGroup = new THREE.Group();
+
+            const bodyGeo = new THREE.BoxGeometry(1.2, 1.3, 1.0);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x00bcd4, roughness: 0.3, flatShading: true });
+            const robotBody = new THREE.Mesh(bodyGeo, bodyMat);
+            robotBody.position.y = 1.85;
+            robotBody.castShadow = true;
+            robotGroup.add(robotBody);
+
+            const headGeo = new THREE.BoxGeometry(0.9, 0.8, 0.8);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0x00acc1, flatShading: true });
+            const robotHead = new THREE.Mesh(headGeo, headMat);
+            robotHead.position.y = 2.9;
+            robotHead.castShadow = true;
+            robotGroup.add(robotHead);
+
+            const eyeGeo = new THREE.SphereGeometry(0.12, 8, 8);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
+            const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeL.position.set(-0.22, 2.95, 0.41);
+            const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeR.position.set(0.22, 2.95, 0.41);
+            robotGroup.add(eyeL); robotGroup.add(eyeR);
+
+            const antGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5);
+            const antMat = new THREE.MeshStandardMaterial({ color: 0xffb74d });
+            const ant = new THREE.Mesh(antGeo, antMat);
+            ant.position.y = 3.55;
+            robotGroup.add(ant);
+
+            const antTipGeo = new THREE.SphereGeometry(0.12, 8, 8);
+            const antTipMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
+            const antTip = new THREE.Mesh(antTipGeo, antTipMat);
+            antTip.position.y = 3.8;
+            robotGroup.add(antTip);
+
+            const armGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.9);
+            const armMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5 });
+            const armL = new THREE.Mesh(armGeo, armMat);
+            armL.position.set(-0.75, 1.8, 0);
+            armL.rotation.z = 0.3;
+            const armR = new THREE.Mesh(armGeo, armMat);
+            armR.position.set(0.75, 1.8, 0);
+            armR.rotation.z = -0.3;
+            robotGroup.add(armL); robotGroup.add(armR);
+
+            robotLabelMesh = createRobot3DLabel("QUIZ 🤖");
+            robotLabelMesh.position.set(0, 4.4, 0);
+            robotGroup.add(robotLabelMesh);
+
+            const robotPos = new THREE.Vector3(westPos.x - 4.5, 0, westPos.z + 4.5);
+            robotGroup.position.copy(robotPos);
+            robotGroup.userData = { basePos: robotPos.clone(), isRobot: true };
+            scene.add(robotGroup);
+        }
+
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function createRobot3DLabel(textStr) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 80;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = 'rgba(20, 30, 45, 0.85)';
+            ctx.strokeStyle = '#29B6F6';
+            ctx.lineWidth = 4;
+
+            drawRoundedRect(ctx, 10, 10, 236, 60, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 30px Kanit, sans-serif';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(textStr, 128, 40);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(3.2, 1.0, 1);
+            return sprite;
+        }
+
+        function updateRobotLabelText(textStr) {
+            if (!robotGroup || !robotLabelMesh) return;
+            robotGroup.remove(robotLabelMesh);
+            robotLabelMesh = createRobot3DLabel(textStr);
+            robotLabelMesh.position.set(0, 4.4, 0);
+            robotGroup.add(robotLabelMesh);
+        }
+
+        function spawnRobotSparks() {
+            if (!robotGroup) return;
+            const pos = robotGroup.position;
+            for (let i = 0; i < 15; i++) {
+                const sGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+                const sMat = new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xffeb3b : 0xff5722 });
+                const mesh = new THREE.Mesh(sGeo, sMat);
+                mesh.position.set(pos.x, pos.y + 2, pos.z);
+                scene.add(mesh);
+
+                robotSparks.push({
+                    mesh: mesh,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: 3 + Math.random() * 4,
+                    vz: (Math.random() - 0.5) * 6,
+                    life: 0
+                });
+            }
+        }
+
+        function updateRobotSparks(delta) {
+            for (let i = robotSparks.length - 1; i >= 0; i--) {
+                const s = robotSparks[i];
+                s.life += delta;
+                s.vy -= 12 * delta;
+                s.mesh.position.x += s.vx * delta;
+                s.mesh.position.y += s.vy * delta;
+                s.mesh.position.z += s.vz * delta;
+
+                if (s.mesh.position.y < 1.0 || s.life > 1.2) {
+                    scene.remove(s.mesh);
+                    robotSparks.splice(i, 1);
+                }
+            }
+        }
+
+        /* ----------------------------------------------------
+           9. RAIN PARTICLES FOR WATERING BUFF
+        ---------------------------------------------------- */
+        function createRainParticleSystem() {
+            const count = 90;
+            const rainMat = new THREE.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.7 });
+            const rainGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.4);
+
+            for (let i = 0; i < count; i++) {
+                const drop = new THREE.Mesh(rainGeo, rainMat);
+                drop.position.set(
+                    (Math.random() - 0.5) * 60,
+                    6 + Math.random() * 8,
+                    (Math.random() - 0.5) * 60
+                );
+                drop.visible = false;
+                scene.add(drop);
+                rainParticles.push(drop);
+            }
+        }
+
+        function updateRainParticles(delta) {
+            const active = GAME_STATE.buff.active;
+            for (let drop of rainParticles) {
+                if (!active) {
+                    drop.visible = false;
+                    continue;
+                }
+                drop.visible = true;
+                drop.position.y -= 16 * delta;
+                if (drop.position.y < 1.2) {
+                    drop.position.y = 6 + Math.random() * 6;
+                }
+            }
+        }
+
+        /* ----------------------------------------------------
+           10. PLAYER MOVEMENT & PROXIMITY INTERACTION SYSTEM
+        ---------------------------------------------------- */
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function onPointerDown(event) {
+            if (event.target.closest('#ui-layer') || event.target.closest('#quiz-modal-overlay')) {
+                return;
+            }
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            // 1. Check Robot Click
+            if (robotGroup) {
+                const robotIntersects = raycaster.intersectObject(robotGroup, true);
+                if (robotIntersects.length > 0) {
+                    if (!ISLAND_CONFIG[4].unlocked) {
+                        showFloatingText(event.clientX, event.clientY, "อัปเกรดบ้านเกาะ 3 เพื่อเปิดเกาะหุ่นยนต์! 🔒", "#FF5252");
+                        playSFX('error');
+                        return;
+                    }
+                    const targetPos = robotGroup.position.clone();
+                    targetPos.y = 1.0;
+                    setPlayerDestination(targetPos);
+                    pendingInteraction = {
+                        type: 'robot',
+                        worldPos: targetPos,
+                        screenX: event.clientX,
+                        screenY: event.clientY
+                    };
+                    showFloatingText(event.clientX, event.clientY, "กำลังเดินไปหาหุ่นยนต์... 🤖", "#29B6F6");
+                    return;
+                }
+            }
+
+            // 2. Check Farm Plots Click
+            const plotObjects = plotMeshes.map(p => p.group);
+            const plotIntersects = raycaster.intersectObjects(plotObjects, true);
+
+            if (plotIntersects.length > 0) {
+                let hitObj = plotIntersects[0].object;
+                while (hitObj.parent && !plotMeshes.some(p => p.group === hitObj)) {
+                    hitObj = hitObj.parent;
+                }
+                const plotData = plotMeshes.find(p => p.group === hitObj);
+
+                if (plotData) {
+                    if (!plotData.isUnlocked) {
+                        showFloatingText(event.clientX, event.clientY, `อัปเกรดบ้านเกาะก่อนหน้าเพื่อปลดล็อคเกาะนี้! 🔒`, "#FF5252");
+                        playSFX('error');
+                        return;
+                    }
+                    const targetPos = plotData.worldPos.clone();
+                    setPlayerDestination(targetPos);
+                    pendingInteraction = {
+                        type: 'plot',
+                        plotData: plotData,
+                        worldPos: targetPos,
+                        screenX: event.clientX,
+                        screenY: event.clientY
+                    };
+                    showFloatingText(event.clientX, event.clientY, "กำลังเดินไปที่แปลงผัก... 🌾", "#8BC34A");
+                    return;
+                }
+            }
+
+            // 3. Check House Click (Any Island House)
+            for (let id in houseGroups) {
+                const hGroup = houseGroups[id];
+                const houseIntersects = raycaster.intersectObject(hGroup, true);
+                if (houseIntersects.length > 0) {
+                    const config = ISLAND_CONFIG[id];
+                    const targetPos = hGroup.position.clone();
+                    targetPos.z += 2.2;
+                    targetPos.y = 1.0;
+                    setPlayerDestination(targetPos);
+                    pendingInteraction = {
+                        type: 'house',
+                        islandId: id,
+                        worldPos: targetPos,
+                        screenX: event.clientX,
+                        screenY: event.clientY
+                    };
+                    showFloatingText(event.clientX, event.clientY, `กำลังเดินไปบ้าน${config.name}... 🏡`, "#FFB74D");
+                    return;
+                }
+            }
+
+            // 4. Ground Click (Walk to clicked position)
+            const groundIntersects = raycaster.intersectObjects(groundMeshes, true);
+            if (groundIntersects.length > 0) {
+                const point = groundIntersects[0].point;
+                const walkTarget = new THREE.Vector3(point.x, 1.0, point.z);
+                setPlayerDestination(walkTarget);
+                pendingInteraction = null;
+            }
+        }
+
+        function setPlayerDestination(pos) {
+            playerTargetPos = pos.clone();
+            playerIsMoving = true;
+
+            if (moveMarkerMesh) {
+                moveMarkerMesh.position.set(pos.x, 1.02, pos.z);
+                moveMarkerMesh.visible = true;
+                moveMarkerMesh.scale.set(1, 1, 1);
+            }
+        }
+
+        function updatePlayerMovement(delta, time) {
+            if (!playerGroup || !playerTargetPos) return;
+
+            const currentPos = playerGroup.position;
+            const dist = currentPos.distanceTo(playerTargetPos);
+
+            if (dist > 0.18) {
+                playerIsMoving = true;
+
+                const dir = playerTargetPos.clone().sub(currentPos).normalize();
+                const moveSpeed = 9.5;
+                currentPos.add(dir.multiplyScalar(moveSpeed * delta));
+
+                const targetAngle = Math.atan2(dir.x, dir.z);
+                playerGroup.rotation.y = THREE.MathUtils.lerp(playerGroup.rotation.y, targetAngle, 0.25);
+
+                if (playerLeftLeg && playerRightLeg) {
+                    const legAngle = Math.sin(time * 15) * 0.45;
+                    playerLeftLeg.rotation.x = legAngle;
+                    playerRightLeg.rotation.x = -legAngle;
+                }
+
+                if (moveMarkerMesh) {
+                    const s = Math.max(0.2, dist / 4.0);
+                    moveMarkerMesh.scale.set(s, s, s);
+                }
+            } else {
+                playerIsMoving = false;
+                if (playerLeftLeg && playerRightLeg) {
+                    playerLeftLeg.rotation.x = 0;
+                    playerRightLeg.rotation.x = 0;
+                }
+                if (moveMarkerMesh) {
+                    moveMarkerMesh.visible = false;
+                }
+
+                if (pendingInteraction) {
+                    executePendingInteraction();
+                }
+            }
+        }
+
+        function executePendingInteraction() {
+            if (!pendingInteraction) return;
+            const action = pendingInteraction;
+            pendingInteraction = null;
+
+            if (action.type === 'plot') {
+                performPlotAction(action.plotData, action.screenX, action.screenY);
+            } else if (action.type === 'robot') {
+                performRobotAction(action.screenX, action.screenY);
+            } else if (action.type === 'house') {
+                const config = ISLAND_CONFIG[action.islandId];
+                showFloatingText(action.screenX, action.screenY, `อยู่หน้าบ้าน${config.name}! (อัปเกรดที่เมนูเพื่อเปิดเกาะใหม่) 🏡`, "#FFB74D");
+            }
+        }
+
+        function performPlotAction(plot, screenX, screenY) {
+            if (!plot.isUnlocked) {
+                showFloatingText(screenX, screenY, "ยังไม่ปลดล็อค! 🔒", "#FF5252");
+                playSFX('error');
+                return;
+            }
+
+            if (plot.state === 'empty') {
+                const cropInfo = CROP_TYPES[GAME_STATE.selectedSeed];
+                if (GAME_STATE.coins < cropInfo.seedCost) {
+                    showFloatingText(screenX, screenY, "เงินไม่พอ! 🪙", "#FF5252");
+                    playSFX('error');
+                    return;
+                }
+
+                updateCoins(-cropInfo.seedCost);
+                showFloatingText(screenX, screenY, `-${cropInfo.seedCost} 🪙`, "#FF5252");
+                playSFX('plant');
+
+                plot.state = 'growing';
+                plot.cropType = GAME_STATE.selectedSeed;
+                plot.growTimer = 0;
+
+                if (plot.cropMesh) plot.group.remove(plot.cropMesh);
+                plot.cropMesh = createCropMesh(plot.cropType, 0);
+                plot.group.add(plot.cropMesh);
+
+                plot.progressBar.visible = true;
+                plot.progressBarFill.scale.x = 0.01;
+            } else if (plot.state === 'mature') {
+                const cropInfo = CROP_TYPES[plot.cropType];
+                GAME_STATE.inventory[plot.cropType]++;
+                updateInventoryUI();
+                playSFX('harvest');
+
+                showFloatingText(screenX, screenY, `+1 ${cropInfo.icon}`, "#4CAF50");
+
+                plot.state = 'empty';
+                if (plot.cropMesh) {
+                    plot.group.remove(plot.cropMesh);
+                    plot.cropMesh = null;
+                }
+                plot.progressBar.visible = false;
+            }
+        }
+
+        function performRobotAction(screenX, screenY) {
+            if (GAME_STATE.robotState === 'broken') {
+                showFloatingText(screenX, screenY, `หุ่นยนต์กำลังซ่อม! (${Math.ceil(GAME_STATE.robotBreakTimer)}s)`, "#FF5252");
+                playSFX('error');
+                return;
+            }
+            openQuizModal();
+        }
+
+        /* ----------------------------------------------------
+           11. MATH QUIZ ROBOT SYSTEM
+        ---------------------------------------------------- */
+        function openQuizModal() {
+            generateMathQuestion();
+            const overlay = document.getElementById('quiz-modal-overlay');
+            overlay.classList.add('active');
+        }
+
+        function closeQuizModal() {
+            const overlay = document.getElementById('quiz-modal-overlay');
+            overlay.classList.remove('active');
+        }
+
+        function generateMathQuestion() {
+            const ops = ['+', '-', '*'];
+            const op = ops[Math.floor(Math.random() * ops.length)];
+            let a, b, answer;
+
+            if (op === '+') {
+                a = Math.floor(Math.random() * 25) + 5;
+                b = Math.floor(Math.random() * 25) + 5;
+                answer = a + b;
+            } else if (op === '-') {
+                a = Math.floor(Math.random() * 30) + 15;
+                b = Math.floor(Math.random() * (a - 2)) + 2;
+                answer = a - b;
+            } else {
+                a = Math.floor(Math.random() * 8) + 2;
+                b = Math.floor(Math.random() * 8) + 2;
+                answer = a * b;
+            }
+
+            const choices = new Set();
+            choices.add(answer);
+            while (choices.size < 4) {
+                const offset = (Math.floor(Math.random() * 6) + 1) * (Math.random() < 0.5 ? 1 : -1);
+                const wrong = answer + offset;
+                if (wrong >= 0) choices.add(wrong);
+            }
+
+            const choicesArray = Array.from(choices).sort(() => Math.random() - 0.5);
+
+            GAME_STATE.activeQuiz = { answer: answer };
+
+            document.getElementById('quiz-question-text').innerText = `${a} ${op === '*' ? '×' : op} ${b} = ?`;
+
+            const container = document.getElementById('quiz-options-container');
+            container.innerHTML = '';
+
+            choicesArray.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-btn';
+                btn.innerText = choice;
+                btn.onclick = () => submitQuizAnswer(choice);
+                container.appendChild(btn);
+            });
+        }
+
+        function submitQuizAnswer(selectedAnswer) {
+            closeQuizModal();
+            if (selectedAnswer === GAME_STATE.activeQuiz.answer) {
+                playSFX('quiz-correct');
+                activateWateringBuff();
+                updateRobotLabelText("รดน้ำ 💦");
+
+                if (robotGroup) {
+                    const startY = robotGroup.rotation.y;
+                    let elapsed = 0;
+                    const spinInterval = setInterval(() => {
+                        elapsed += 0.05;
+                        robotGroup.rotation.y += 0.4;
+                        if (elapsed > 1.2) {
+                            clearInterval(spinInterval);
+                            robotGroup.rotation.y = startY;
+                        }
+                    }, 30);
+                }
+
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2 - 50, "ตอบถูก! 💦 ผักโตไวขึ้น 1.5 เท่า!", "#29B6F6");
+            } else {
+                playSFX('quiz-wrong');
+                triggerRobotBreakdown();
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2 - 50, "ตอบผิด! หุ่นยนต์พัง! 💥", "#FF5252");
+            }
+        }
+
+        function activateWateringBuff() {
+            GAME_STATE.buff.active = true;
+            GAME_STATE.buff.timer = GAME_STATE.buff.duration;
+            document.getElementById('buff-badge').style.display = 'flex';
+        }
+
+        function triggerRobotBreakdown() {
+            GAME_STATE.robotState = 'broken';
+            GAME_STATE.robotBreakTimer = 10;
+            spawnRobotSparks();
+            updateRobotLabelText("พัง! (10s)");
+        }
+
+        /* ----------------------------------------------------
+           12. HOUSE UPGRADE & NEXT ISLAND UNLOCK SYSTEM
+        ---------------------------------------------------- */
+        function switchTab(tab) {
+            document.getElementById('tab-seeds-btn').classList.toggle('active', tab === 'seeds');
+            document.getElementById('tab-build-btn').classList.toggle('active', tab === 'build');
+            document.getElementById('tab-seeds').style.display = tab === 'seeds' ? 'grid' : 'none';
+            document.getElementById('tab-build').style.display = tab === 'build' ? 'grid' : 'none';
+        }
+
+        function selectSeed(seedType) {
+            GAME_STATE.selectedSeed = seedType;
+            document.querySelectorAll('.seed-card').forEach(card => card.classList.remove('selected'));
+            document.getElementById(`seed-${seedType}`).classList.add('selected');
+        }
+
+        function upgradeHouseOnIsland(islandId) {
+            const config = ISLAND_CONFIG[islandId];
+            if (!config) return;
+
+            if (!config.unlocked) {
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2, `ต้องปลดล็อค${config.name}ก่อน! 🔒`, "#FF5252");
+                playSFX('error');
+                return;
+            }
+
+            if (config.houseLevel >= config.maxHouseLvl) {
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2, `บ้าน${config.name}ระดับสูงสุดแล้ว! 🏡`, "#FF9800");
+                playSFX('error');
+                return;
+            }
+
+            const cost = config.nextUnlockCost;
+            if (GAME_STATE.coins < cost) {
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2, `เงินไม่พอ! (ต้องการ ${cost} 🪙)`, "#FF5252");
+                playSFX('error');
+                return;
+            }
+
+            // Deduct Coins & Upgrade House
+            updateCoins(-cost);
+            playSFX('upgrade');
+
+            config.houseLevel++;
+            createHouseOnIsland(islandId, config.houseLevel);
+
+            // Unlock Next Island
+            const nextId = config.nextIsland;
+            if (nextId && ISLAND_CONFIG[nextId]) {
+                const nextConfig = ISLAND_CONFIG[nextId];
+                nextConfig.unlocked = true;
+
+                // Update Island Top Grass Mesh Color & Walkable Ground
+                if (islandMeshes[nextId]) {
+                    const topMesh = islandMeshes[nextId].topMesh;
+                    topMesh.material.color.setHex(0x66bb6a);
+                    groundMeshes.push(topMesh);
+                }
+
+                // Remove Barricade Lock Sign
+                if (islandBarricades[nextId]) {
+                    scene.remove(islandBarricades[nextId]);
+                    delete islandBarricades[nextId];
+                }
+
+                // Unlock Plots on Next Island
+                plotMeshes.forEach(plot => {
+                    if (plot.islandId === nextId) {
+                        plot.isUnlocked = true;
+                        plot.soilMesh.material.color.setHex(0x5d4037);
+                        if (plot.lockMesh) {
+                            plot.group.remove(plot.lockMesh);
+                            plot.lockMesh = null;
+                        }
+                    }
+                });
+
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2 - 40, `อัปเกรดบ้านสำเร็จ! 🎉 ปลดล็อค${nextConfig.name}! (+4 แปลงผัก)`, "#4CAF50");
+            } else {
+                showFloatingText(window.innerWidth / 2, window.innerHeight / 2, `อัปเกรดบ้าน${config.name}เป็นระดับสูงสุด! 🏰✨`, "#4CAF50");
+            }
+
+            // Update UI Button Text
+            updateHouseUpgradeUI();
+        }
+
+        function updateHouseUpgradeUI() {
+            for (let id = 1; id <= 3; id++) {
+                const config = ISLAND_CONFIG[id];
+                const infoEl = document.getElementById(`house${id}-info`);
+                const costEl = document.getElementById(`house${id}-cost`);
+
+                if (config.houseLevel >= config.maxHouseLvl) {
+                    infoEl.innerText = "ระดับสูงสุด (MAX)";
+                    costEl.innerText = "MAX";
+                } else if (!config.unlocked) {
+                    infoEl.innerText = "ยังไม่ปลดล็อค";
+                    costEl.innerText = "LOCKED";
+                } else {
+                    infoEl.innerText = `อัปเกรดเปิดเกาะ ${config.nextIsland}`;
+                    costEl.innerText = `${config.nextUnlockCost} 🪙`;
+                }
+            }
+        }
+
+        /* ----------------------------------------------------
+           13. INVENTORY & SELLING SYSTEM
+        ---------------------------------------------------- */
+        function updateCoins(amount) {
+            GAME_STATE.coins += amount;
+            document.getElementById('coin-amount').innerText = GAME_STATE.coins;
+        }
+
+        function updateInventoryUI() {
+            document.getElementById('count-tomato').innerText = GAME_STATE.inventory.tomato;
+            document.getElementById('count-carrot').innerText = GAME_STATE.inventory.carrot;
+            document.getElementById('count-cabbage').innerText = GAME_STATE.inventory.cabbage;
+
+            const totalCount = GAME_STATE.inventory.tomato + GAME_STATE.inventory.carrot + GAME_STATE.inventory.cabbage;
+            document.getElementById('total-items').innerText = `${totalCount} ชิ้น`;
+
+            const totalValue =
+                GAME_STATE.inventory.tomato * CROP_TYPES.tomato.sellPrice +
+                GAME_STATE.inventory.carrot * CROP_TYPES.carrot.sellPrice +
+                GAME_STATE.inventory.cabbage * CROP_TYPES.cabbage.sellPrice;
+
+            document.getElementById('sell-value').innerText = `(+${totalValue} 🪙)`;
+        }
+
+        document.getElementById('btn-sell-all').addEventListener('click', () => {
+            const totalValue =
+                GAME_STATE.inventory.tomato * CROP_TYPES.tomato.sellPrice +
+                GAME_STATE.inventory.carrot * CROP_TYPES.carrot.sellPrice +
+                GAME_STATE.inventory.cabbage * CROP_TYPES.cabbage.sellPrice;
+
+            if (totalValue <= 0) {
+                showFloatingText(window.innerWidth / 2, window.innerHeight - 120, "ไม่มีผลผลิตให้ขาย! 🧺", "#FF9800");
+                playSFX('error');
+                return;
+            }
+
+            playSFX('sell');
+            updateCoins(totalValue);
+            showFloatingText(window.innerWidth / 2, window.innerHeight - 120, `+${totalValue} 🪙`, "#FFD700");
+
+            GAME_STATE.inventory.tomato = 0;
+            GAME_STATE.inventory.carrot = 0;
+            GAME_STATE.inventory.cabbage = 0;
+            updateInventoryUI();
+        });
+
+        /* ----------------------------------------------------
+           14. FLOATING TEXT & HELPER UTILITIES
+        ---------------------------------------------------- */
+        function showFloatingText(x, y, textStr, colorHex = '#FFFFFF') {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.innerText = textStr;
+            el.style.color = colorHex;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            document.body.appendChild(el);
+
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1200);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /* ----------------------------------------------------
+           15. MAIN GAME LOOP & TOP-DOWN CAMERA TRACKING
+        ---------------------------------------------------- */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // 1. Update Player Movement & Legs Animation
+            updatePlayerMovement(delta, time);
+
+            // 2. Top-Down Camera Tracking (Preserving OrbitControls Scroll Zoom & Rotation)
+            if (playerGroup && controls && camera) {
+                const currentPlayerPos = playerGroup.position.clone();
+                currentPlayerPos.y += 0.8;
+
+                const deltaPos = currentPlayerPos.clone().sub(controls.target);
+                
+                controls.target.add(deltaPos);
+                camera.position.add(deltaPos);
+
+                controls.update();
+            }
+
+            // 3. Ocean Wave Vertex Animation
+            if (oceanMesh) {
+                const pos = oceanMesh.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const u = pos.getX(i);
+                    const v = pos.getY(i);
+                    const z = Math.sin(u * 0.15 + time * 1.4) * Math.cos(v * 0.15 + time * 1.1) * 0.38;
+                    pos.setZ(i, z);
+                }
+                pos.needsUpdate = true;
+            }
+
+            // 4. Tree Swaying Animation
+            animatedTrees.forEach(tree => {
+                tree.rotation.z = Math.sin(time * 2 + tree.userData.animOffset) * 0.04;
+            });
+
+            // 5. Chimney Smoke Particles
+            updateChimneySmoke(delta);
+
+            // 6. Robot Status & Shake Animation
+            if (GAME_STATE.robotState === 'broken') {
+                GAME_STATE.robotBreakTimer -= delta;
+                if (robotGroup) {
+                    robotGroup.position.x = robotGroup.userData.basePos.x + (Math.random() - 0.5) * 0.15;
+                    robotGroup.position.z = robotGroup.userData.basePos.z + (Math.random() - 0.5) * 0.15;
+                }
+                updateRobotSparks(delta);
+                updateRobotLabelText(`พัง! (${Math.ceil(GAME_STATE.robotBreakTimer)}s)`);
+
+                if (GAME_STATE.robotBreakTimer <= 0) {
+                    GAME_STATE.robotState = 'idle';
+                    if (robotGroup) robotGroup.position.copy(robotGroup.userData.basePos);
+                    updateRobotLabelText("QUIZ 🤖");
+                }
+            }
+
+            // 7. Watering Buff Timer
+            if (GAME_STATE.buff.active) {
+                GAME_STATE.buff.timer -= delta;
+                document.getElementById('buff-timer').innerText = `${Math.ceil(GAME_STATE.buff.timer)}s`;
+                if (GAME_STATE.buff.timer <= 0) {
+                    GAME_STATE.buff.active = false;
+                    document.getElementById('buff-badge').style.display = 'none';
+                    if (GAME_STATE.robotState !== 'broken') {
+                        updateRobotLabelText("QUIZ 🤖");
+                    }
+                }
+            }
+
+            // 8. Rain Particles Update
+            updateRainParticles(delta);
+
+            // 9. Update Crops Growth & Progress Bars
+            const speedMultiplier = GAME_STATE.buff.active ? 1.5 : 1.0;
+
+            plotMeshes.forEach(plot => {
+                if (plot.state === 'growing') {
+                    const cropInfo = CROP_TYPES[plot.cropType];
+                    plot.growTimer += delta * speedMultiplier;
+
+                    const progress = Math.min(1.0, plot.growTimer / cropInfo.growTime);
+
+                    if (plot.progressBar && plot.progressBarFill) {
+                        plot.progressBarFill.scale.x = progress;
+                        plot.progressBarFill.position.x = (progress - 1) * 0.85;
+                        plot.progressBar.quaternion.copy(camera.quaternion);
+                    }
+
+                    if (progress >= 0.5 && progress < 1.0 && plot.cropMesh.userData.stage !== 1) {
+                        plot.group.remove(plot.cropMesh);
+                        plot.cropMesh = createCropMesh(plot.cropType, 1);
+                        plot.cropMesh.userData.stage = 1;
+                        plot.group.add(plot.cropMesh);
+                    } else if (progress >= 1.0) {
+                        plot.state = 'mature';
+                        plot.progressBar.visible = false;
+                        plot.group.remove(plot.cropMesh);
+                        plot.cropMesh = createCropMesh(plot.cropType, 2);
+                        plot.cropMesh.userData.stage = 2;
+
+                        plot.cropMesh.scale.set(0.1, 0.1, 0.1);
+                        plot.group.add(plot.cropMesh);
+
+                        let scaleProgress = 0;
+                        const bounceInterval = setInterval(() => {
+                            scaleProgress += 0.1;
+                            const s = 1.0 + Math.sin(scaleProgress * Math.PI) * 0.3;
+                            if (plot.cropMesh) plot.cropMesh.scale.set(s, s, s);
+                            if (scaleProgress >= 1.0) {
+                                clearInterval(bounceInterval);
+                                if (plot.cropMesh) plot.cropMesh.scale.set(1, 1, 1);
+                            }
+                        }, 20);
+                    }
+                }
+            });
+
+            // Render
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        /* ----------------------------------------------------
+           16. INITIALIZATION
+        ---------------------------------------------------- */
+        // Game init is now triggered from auth system's enterGame()
+        // Do NOT call initThree() here directly.
+    </script>
+</body>
+</html>
